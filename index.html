@@ -859,6 +859,42 @@ tr:hover td {
 .announcement-card.rule .announcement-type { background:var(--yellow-bg); color:var(--yellow); }
 .announcement-card.note .announcement-type { background:var(--green-bg); color:var(--green); }
 
+
+/* REAL JOURNAL MODE */
+.mode-menu-wrap{position:relative}
+.mode-menu{display:none;position:absolute;right:0;top:calc(100% + 7px);z-index:50;min-width:190px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:6px;box-shadow:0 12px 30px #0008}
+.mode-menu.open{display:block}
+.mode-menu button{display:block;width:100%;text-align:left;padding:11px;border-radius:7px;background:transparent;color:var(--text)}
+.mode-menu button:hover{background:#ffffff12}
+.real-journal-view{display:none}
+body.real-mode .container> :not(.header):not(#realJournalView){display:none!important}
+body.real-mode #realJournalView{display:block;margin-top:8px}
+body.real-mode .header{margin-bottom:24px}
+.real-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:20px}
+.real-heading h2{font-size:23px}
+.real-heading p{color:var(--muted);font-size:13px;margin-top:6px}
+.real-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:20px}
+.real-table{min-width:1500px}
+.real-modal{display:none;position:fixed;inset:0;background:#000b;z-index:1000;align-items:center;justify-content:center;padding:18px}
+.real-modal.active{display:flex}
+.real-modal-card{width:min(650px,100%);max-height:90vh;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:22px}
+.real-modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.real-modal-head h3{font-size:19px}
+.real-modal-head button{background:transparent;color:var(--muted);font-size:24px}
+.real-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.real-field label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}
+.real-field.full{grid-column:1/-1}
+.real-field input,.real-field select{width:100%}
+.real-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
+.real-image-preview{color:var(--muted);font-size:12px;margin-top:7px}
+.real-status{padding:5px 8px;border-radius:20px;background:var(--yellow-bg);color:var(--yellow);font-size:11px}
+.real-status.triggered{background:var(--blue-bg);color:var(--blue)}
+.real-status.closed{background:var(--green-bg);color:var(--green)}
+.real-action{padding:7px 9px;border-radius:7px;background:var(--panel2);border:1px solid var(--border);color:var(--text);font-size:11px;margin:2px}
+.real-action.primary{background:var(--blue);border-color:var(--blue)}
+.real-image-link{color:#60a5fa;cursor:pointer;text-decoration:underline;font-size:12px}
+@media(max-width:700px){.real-summary{grid-template-columns:1fr}.real-heading{align-items:flex-start;flex-direction:column}.real-form-grid{grid-template-columns:1fr}.real-field.full{grid-column:auto}.header{align-items:flex-start}.header-actions{flex-wrap:wrap;justify-content:flex-end}}
+
 </style>
 
 <!-- Google reCAPTCHA v2 -->
@@ -883,6 +919,14 @@ tr:hover td {
 
         <div class="header-actions">
 
+            <div class="mode-menu-wrap">
+                <button class="btn btn-secondary" id="modeMenuButton" onclick="toggleModeMenu()" aria-label="Menu mode">⋮</button>
+                <div class="mode-menu" id="modeMenu">
+                    <button onclick="switchJournalMode('calculator')">Trading Calculator</button>
+                    <button onclick="switchJournalMode('real')">Jurnaling Real</button>
+                </div>
+            </div>
+
             <button
                 class="btn btn-secondary"
                 onclick="openBalanceModal()">
@@ -903,6 +947,42 @@ tr:hover td {
 
         </div>
     </div>
+
+
+    <!-- REAL JOURNAL MODE -->
+    <section id="realJournalView" class="real-journal-view">
+        <div class="real-heading">
+            <div>
+                <h2>Jurnaling Real</h2>
+                <p>Arsip riwayat trading futures secara manual.</p>
+            </div>
+            <button class="btn btn-primary" onclick="openRealTradeModal()">+ Tambah Trade</button>
+        </div>
+        <div class="real-summary">
+            <div class="stat-card"><div class="stat-label">Total Trade</div><div class="stat-value" id="realTotal">0</div></div>
+            <div class="stat-card"><div class="stat-label">Belum Closed</div><div class="stat-value" id="realOpen">0</div></div>
+            <div class="stat-card"><div class="stat-label">Sudah Closed</div><div class="stat-value" id="realClosed">0</div></div>
+        </div>
+        <div class="panel">
+            <div class="panel-header">
+                <h2>Riwayat Trading</h2>
+                <div class="filters">
+                    <select id="realStatusFilter" onchange="renderRealTrades()">
+                        <option value="all">Semua Status</option><option value="wait">Wait</option><option value="triggered">Triggered</option><option value="closed">Closed</option>
+                    </select>
+                    <select id="realResultFilter" onchange="renderRealTrades()">
+                        <option value="all">Semua Hasil</option><option value="TP">TP</option><option value="SL">SL</option><option value="BE">BE</option>
+                    </select>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table class="real-table">
+                    <thead><tr><th>No</th><th>Coin Futures</th><th>Margin</th><th>Lev</th><th>Entry</th><th>TP</th><th>SL</th><th>Waktu Entry</th><th>Waktu Trigger</th><th>Status</th><th>Hasil</th><th>Persentase</th><th>Minus Margin</th><th>Gambar</th><th>Aksi</th></tr></thead>
+                    <tbody id="realTradeRows"><tr><td colspan="15" class="empty">Belum ada riwayat trading.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
 
     <!-- CLOUD STATUS -->
     <div class="cloud-status">
@@ -6172,7 +6252,172 @@ document.addEventListener(
     }
 );
 
+
+/* =====================================================
+   REAL JOURNAL - MANUAL TRADE ARCHIVE
+===================================================== */
+let realTrades = [];
+let editingRealId = null;
+let closingRealId = null;
+let realListenerStarted = false;
+
+function toggleModeMenu(){
+ const menu=document.getElementById('modeMenu');
+ menu.classList.toggle('open');
+}
+document.addEventListener('click',e=>{
+ const wrap=document.querySelector('.mode-menu-wrap');
+ if(wrap && !wrap.contains(e.target)) document.getElementById('modeMenu')?.classList.remove('open');
+});
+function switchJournalMode(mode){
+ document.getElementById('modeMenu')?.classList.remove('open');
+ document.body.classList.toggle('real-mode',mode==='real');
+ if(mode==='real'){
+   if(!realListenerStarted) listenRealTrades();
+   renderRealTrades();
+ } else {
+   window.scrollTo({top:0,behavior:'smooth'});
+ }
+}
+function realTradesRef(){ return db.ref('realJournalTrades'); }
+function listenRealTrades(){
+ realListenerStarted=true;
+ realTradesRef().on('value',snap=>{
+   const val=snap.val()||{};
+   realTrades=Object.keys(val).map(id=>({id,...(val[id]||{})}));
+   realTrades.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+   renderRealTrades();
+ },err=>{console.error(err);showToast('Riwayat Jurnaling Real gagal dimuat.','error');});
+}
+function closeRealModal(id){document.getElementById(id).classList.remove('active');}
+function openRealTradeModal(){
+ editingRealId=null;
+ document.getElementById('realTradeForm').reset();
+ document.getElementById('realModalTitle').textContent='Tambah Trade';
+ document.getElementById('rtEntryTime').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+ document.getElementById('realTradeModal').classList.add('active');
+}
+async function saveRealTrade(e){
+ e.preventDefault();
+ const btn=e.submitter; if(btn)btn.disabled=true;
+ try{
+  const file=document.getElementById('rtImage').files[0];
+  const image=file?await compressImageToBase64(file,1280,.72):'';
+  const ref=realTradesRef().push();
+  const record={
+   coin:document.getElementById('rtCoin').value.trim().toUpperCase(),
+   margin:Number(document.getElementById('rtMargin').value),
+   leverage:Number(document.getElementById('rtLev').value),
+   entry:Number(document.getElementById('rtEntry').value),
+   tp:document.getElementById('rtTp').value===''?null:Number(document.getElementById('rtTp').value),
+   sl:document.getElementById('rtSl').value===''?null:Number(document.getElementById('rtSl').value),
+   entryTime:document.getElementById('rtEntryTime').value,
+   entryImage:image,
+   status:'wait',result:null,percent:null,minusMargin:null,triggerTime:null,closeTime:null,
+   createdAt:new Date().toISOString()
+  };
+  await ref.set(record);
+  closeRealModal('realTradeModal');showToast('Trade berhasil disimpan.');e.target.reset();
+ }catch(err){console.error(err);showToast('Gagal menyimpan trade. Periksa koneksi/database.','error');}
+ finally{if(btn)btn.disabled=false;}
+}
+async function markRealTriggered(id){
+ const trade=realTrades.find(t=>t.id===id);if(!trade||trade.status!=='wait')return;
+ const now=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+ if(!confirm('Tandai trade ini sudah triggered?'))return;
+ try{await realTradesRef().child(id).update({status:'triggered',triggerTime:now});showToast('Waktu trigger berhasil dicatat.');}
+ catch(err){showToast('Gagal menyimpan waktu trigger.','error');}
+}
+function openRealClose(id){
+ closingRealId=id;
+ document.getElementById('realCloseForm').reset();
+ document.getElementById('rcTime').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+ document.getElementById('realCloseModal').classList.add('active');
+}
+async function saveRealClose(e){
+ e.preventDefault();if(!closingRealId)return;
+ const btn=e.submitter;if(btn)btn.disabled=true;
+ try{
+  await realTradesRef().child(closingRealId).update({
+   status:'closed',
+   result:document.getElementById('rcResult').value,
+   percent:Number(document.getElementById('rcPercent').value),
+   minusMargin:document.getElementById('rcMinus').value===''?null:Number(document.getElementById('rcMinus').value),
+   closeTime:document.getElementById('rcTime').value
+  });
+  closeRealModal('realCloseModal');showToast('Hasil close berhasil disimpan.');closingRealId=null;
+ }catch(err){console.error(err);showToast('Gagal menyimpan hasil close.','error');}
+ finally{if(btn)btn.disabled=false;}
+}
+function realDate(v){if(!v)return '-';const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});}
+function renderRealTrades(){
+ const status=document.getElementById('realStatusFilter')?.value||'all';
+ const result=document.getElementById('realResultFilter')?.value||'all';
+ const open=realTrades.filter(t=>t.status!=='closed').length;
+ document.getElementById('realTotal').textContent=realTrades.length;
+ document.getElementById('realOpen').textContent=open;
+ document.getElementById('realClosed').textContent=realTrades.length-open;
+ const list=realTrades.filter(t=>(status==='all'||t.status===status)&&(result==='all'||t.result===result));
+ const tbody=document.getElementById('realTradeRows');
+ if(!list.length){tbody.innerHTML='<tr><td colspan="15" class="empty">Belum ada riwayat trading.</td></tr>';return;}
+ tbody.innerHTML=list.map((t,i)=>{
+  const statusLabel=t.status==='closed'?'Closed':t.status==='triggered'?'Triggered':'Wait';
+  const statusClass=t.status==='closed'?'closed':t.status==='triggered'?'triggered':'';
+  const percent=t.percent===null||t.percent===undefined?'-':`${Number(t.percent)>0?'+':''}${t.percent}%`;
+  const minus=t.minusMargin===null||t.minusMargin===undefined||t.minusMargin===''?'-':`$${Number(t.minusMargin).toFixed(2)}`;
+  return `<tr>
+   <td>${i+1}</td><td><strong>${escapeHtml(t.coin||'-')}</strong></td>
+   <td>$${num(t.margin,2)}</td><td>${escapeHtml(t.leverage)}x</td>
+   <td>${escapeHtml(price(t.entry))}</td><td>${t.tp==null?'-':escapeHtml(price(t.tp))}</td><td>${t.sl==null?'-':escapeHtml(price(t.sl))}</td>
+   <td>${escapeHtml(realDate(t.entryTime))}</td><td>${escapeHtml(realDate(t.triggerTime))}</td>
+   <td><span class="real-status ${statusClass}">${statusLabel}</span></td>
+   <td>${escapeHtml(t.result||'-')}</td><td>${escapeHtml(percent)}</td><td>${escapeHtml(minus)}</td>
+   <td>${t.entryImage?`<span class="real-image-link" onclick="openRealImage('${t.id}')">Lihat Entry</span>`:'-'}</td>
+   <td>${t.status==='wait'?`<button class="real-action primary" onclick="markRealTriggered('${t.id}')">Trigger</button>`:''}${t.status!=='closed'?`<button class="real-action" onclick="openRealClose('${t.id}')">Close</button>`:'<span style="color:var(--muted)">Selesai</span>'}</td>
+  </tr>`;
+ }).join('');
+}
+function openRealImage(id){
+ const t=realTrades.find(x=>x.id===id);if(!t?.entryImage)return;
+ const w=window.open();if(!w){showToast('Izinkan pop-up untuk melihat gambar.','error');return;}
+ w.document.write(`<title>Entry ${escapeHtml(t.coin)}</title><body style="margin:0;background:#080b10;display:grid;place-items:center;min-height:100vh"><img src="${t.entryImage}" style="max-width:100%;max-height:100vh;object-fit:contain"></body>`);
+}
+
 </script>
+
+
+<div class="real-modal" id="realTradeModal">
+ <div class="real-modal-card">
+  <div class="real-modal-head"><h3 id="realModalTitle">Tambah Trade</h3><button onclick="closeRealModal('realTradeModal')">×</button></div>
+  <form id="realTradeForm" onsubmit="saveRealTrade(event)">
+   <div class="real-form-grid">
+    <div class="real-field full"><label>Nama Coin Futures</label><input id="rtCoin" placeholder="Contoh: BTCUSDT" required></div>
+    <div class="real-field"><label>Margin ($)</label><input id="rtMargin" type="number" min="0" step="any" required placeholder="100"></div>
+    <div class="real-field"><label>Leverage</label><input id="rtLev" type="number" min="1" step="1" required placeholder="20"></div>
+    <div class="real-field"><label>Entry Price</label><input id="rtEntry" type="number" step="any" required></div>
+    <div class="real-field"><label>Take Profit (TP)</label><input id="rtTp" type="number" step="any" placeholder="Opsional"></div>
+    <div class="real-field"><label>Stop Loss (SL)</label><input id="rtSl" type="number" step="any" placeholder="Opsional"></div>
+    <div class="real-field"><label>Entry di jam berapa?</label><input id="rtEntryTime" type="datetime-local" required></div>
+    <div class="real-field full"><label>Gambar Entry (opsional)</label><input id="rtImage" type="file" accept="image/png,image/jpeg,image/webp"><div class="real-image-preview">Screenshot/chart saat entry. Tidak ada gambar untuk proses close.</div></div>
+   </div>
+   <div class="real-modal-actions"><button type="button" class="btn btn-secondary" onclick="closeRealModal('realTradeModal')">Batal</button><button class="btn btn-primary" type="submit">Simpan Trade</button></div>
+  </form>
+ </div>
+</div>
+<div class="real-modal" id="realCloseModal">
+ <div class="real-modal-card">
+  <div class="real-modal-head"><h3>Close Trade</h3><button onclick="closeRealModal('realCloseModal')">×</button></div>
+  <form id="realCloseForm" onsubmit="saveRealClose(event)">
+   <div class="real-form-grid">
+    <div class="real-field"><label>Hasil Close</label><select id="rcResult" required><option value="BE">BE</option><option value="SL">SL</option><option value="TP">TP</option></select></div>
+    <div class="real-field"><label>Persentase (%)</label><input id="rcPercent" type="number" step="any" required placeholder="Contoh: -15 atau 30"></div>
+    <div class="real-field"><label>Minus Margin ($) - manual</label><input id="rcMinus" type="number" step="any" placeholder="Isi nominal minus, jika ada"></div>
+    <div class="real-field"><label>Closed pada jam</label><input id="rcTime" type="datetime-local" required></div>
+   </div>
+   <div class="real-modal-actions"><button type="button" class="btn btn-secondary" onclick="closeRealModal('realCloseModal')">Batal</button><button class="btn btn-primary" type="submit">Simpan Hasil</button></div>
+  </form>
+ </div>
+</div>
 
 </body>
 </html>
