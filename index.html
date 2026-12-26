@@ -893,7 +893,83 @@ body.real-mode .header{margin-bottom:24px}
 .real-action{padding:7px 9px;border-radius:7px;background:var(--panel2);border:1px solid var(--border);color:var(--text);font-size:11px;margin:2px}
 .real-action.primary{background:var(--blue);border-color:var(--blue)}
 .real-image-link{color:#60a5fa;cursor:pointer;text-decoration:underline;font-size:12px}
-@media(max-width:700px){.real-summary{grid-template-columns:1fr}.real-heading{align-items:flex-start;flex-direction:column}.real-form-grid{grid-template-columns:1fr}.real-field.full{grid-column:auto}.header{align-items:flex-start}.header-actions{flex-wrap:wrap;justify-content:flex-end}}
+@media(max-width:700px){
+  .real-summary{grid-template-columns:1fr}
+  .real-heading{align-items:flex-start;flex-direction:column}
+  .real-form-grid{grid-template-columns:1fr}
+  .real-field.full{grid-column:auto}
+
+  /* Header dan menu titik tiga pada layar kecil */
+  .header{
+    position:relative;
+    display:flex;
+    flex-direction:row;
+    flex-wrap:wrap;
+    align-items:flex-start;
+    gap:14px;
+    padding-right:48px;
+  }
+  .header > div:first-child{min-width:0;flex:1 1 100%}
+  .header-actions{
+    position:static;
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+    width:100%;
+    flex:1 1 100%;
+    justify-content:stretch;
+  }
+  .mode-menu-wrap{
+    position:absolute;
+    top:0;
+    right:0;
+    z-index:100;
+  }
+  #modeMenuButton{
+    width:40px;
+    height:40px;
+    min-width:40px;
+    padding:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:23px;
+    line-height:1;
+    border-radius:10px;
+  }
+  .mode-menu{
+    position:absolute;
+    top:calc(100% + 8px);
+    right:0;
+    left:auto;
+    width:min(230px,calc(100vw - 32px));
+    min-width:0;
+    padding:7px;
+    border-radius:12px;
+    box-shadow:0 14px 34px rgba(0,0,0,.55);
+  }
+  .mode-menu button{
+    min-height:44px;
+    padding:12px 13px;
+    font-size:14px;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    border-radius:8px;
+  }
+  .header-actions > button{
+    width:100%;
+    min-width:0;
+    min-height:42px;
+    white-space:normal;
+    line-height:1.25;
+    padding:10px 8px;
+  }
+}
+@media(max-width:380px){
+  .header{padding-right:44px}
+  .header-actions{grid-template-columns:1fr}
+  .mode-menu{width:min(210px,calc(100vw - 24px))}
+}
 
 </style>
 
