@@ -893,6 +893,13 @@ body.real-mode .header{margin-bottom:24px}
 .real-action{padding:7px 9px;border-radius:7px;background:var(--panel2);border:1px solid var(--border);color:var(--text);font-size:11px;margin:2px}
 .real-action.primary{background:var(--blue);border-color:var(--blue)}
 .real-image-link{color:#60a5fa;cursor:pointer;text-decoration:underline;font-size:12px}
+.real-duration{font-size:12px;white-space:nowrap;color:var(--text)}
+.real-duration small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.real-image-modal{display:none;position:fixed;inset:0;z-index:1200;background:#000e;align-items:center;justify-content:center;padding:16px}
+.real-image-modal.active{display:flex}
+.real-image-modal-content{position:relative;width:min(100%,1000px);height:min(90vh,850px);display:flex;align-items:center;justify-content:center}
+.real-image-modal-content img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.real-image-modal-close{position:absolute;right:0;top:-38px;background:#222;color:white;border:1px solid #666;border-radius:8px;padding:7px 12px;font-size:20px}
 @media(max-width:700px){
   .real-summary{grid-template-columns:1fr}
   .real-heading{align-items:flex-start;flex-direction:column}
@@ -1053,8 +1060,8 @@ body.real-mode .header{margin-bottom:24px}
             </div>
             <div class="table-wrapper">
                 <table class="real-table">
-                    <thead><tr><th>No</th><th>Coin Futures</th><th>Margin</th><th>Lev</th><th>Entry</th><th>TP</th><th>SL</th><th>Waktu Entry</th><th>Waktu Trigger</th><th>Status</th><th>Hasil</th><th>Persentase</th><th>Minus Margin</th><th>Gambar</th><th>Aksi</th></tr></thead>
-                    <tbody id="realTradeRows"><tr><td colspan="15" class="empty">Belum ada riwayat trading.</td></tr></tbody>
+                    <thead><tr><th>No</th><th>Coin Futures</th><th>Margin</th><th>Lev</th><th>Entry</th><th>TP</th><th>SL</th><th>Waktu Entry</th><th>Waktu Trigger</th><th>Waktu Closed</th><th>Waktu Tunggu</th><th>Durasi Posisi</th><th>Status</th><th>Hasil</th><th>Persentase</th><th>Minus Margin</th><th>Gambar Entry / PnL</th><th>Aksi</th></tr></thead>
+                    <tbody id="realTradeRows"><tr><td colspan="18" class="empty">Belum ada riwayat trading.</td></tr></tbody>
                 </table>
             </div>
         </div>
@@ -6423,29 +6430,67 @@ async function markRealTriggered(id){
  try{await ensureAuth();await realTradesRef().child(id).update({status:'triggered',triggerTime:now});showToast('Waktu trigger berhasil dicatat.');}
  catch(err){showToast('Gagal menyimpan waktu trigger.','error');}
 }
-function openRealClose(id){
+function openRealClose(id,edit=false){
+ const trade=realTrades.find(t=>t.id===id);if(!trade)return;
  closingRealId=id;
  document.getElementById('realCloseForm').reset();
- document.getElementById('rcTime').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+ document.getElementById('realCloseTitle').textContent=edit?'Edit Closed Trade':'Close Trade';
+ document.getElementById('rcResult').value=trade.result||'BE';
+ document.getElementById('rcPercent').value=trade.percent??'';
+ document.getElementById('rcMinus').value=trade.minusMargin??'';
+ const localNow=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+ document.getElementById('rcTriggerTime').value=trade.triggerTime||localNow;
+ document.getElementById('rcTime').value=trade.closeTime||localNow;
+ document.getElementById('rcPnlCurrent').innerHTML=trade.pnlImage?`Bukti PnL tersimpan: <span class="real-image-link" onclick="openRealPnlImage('${id}')">Lihat PnL</span>. Upload gambar baru jika ingin menggantinya.`:'';
+ document.getElementById('rcPnlImage').required=!trade.pnlImage;
+ updateRealDurationPreview();
  document.getElementById('realCloseModal').classList.add('active');
+}
+function updateRealDurationPreview(){
+ const trade=realTrades.find(t=>t.id===closingRealId);if(!trade)return;
+ const trigger=document.getElementById('rcTriggerTime')?.value;
+ const closed=document.getElementById('rcTime')?.value;
+ const wait=realDuration(trade.entryTime,trigger);
+ const active=realDuration(trigger,closed);
+ const el=document.getElementById('rcDurationPreview');
+ if(el)el.textContent=`Waktu tunggu: ${wait} • Durasi posisi: ${active}`;
 }
 async function saveRealClose(e){
  e.preventDefault();if(!closingRealId)return;
  const btn=e.submitter;if(btn)btn.disabled=true;
  try{
   await ensureAuth();
+  const trade=realTrades.find(t=>t.id===closingRealId);
+  const triggerTime=document.getElementById('rcTriggerTime').value;
+  const closeTime=document.getElementById('rcTime').value;
+  if(!triggerTime)throw new Error('Waktu trigger wajib diisi.');
+  if(!closeTime)throw new Error('Waktu closed wajib diisi.');
+  const entryMs=new Date(trade.entryTime).getTime(),triggerMs=new Date(triggerTime).getTime(),closeMs=new Date(closeTime).getTime();
+  if(!Number.isFinite(entryMs)||!Number.isFinite(triggerMs)||!Number.isFinite(closeMs))throw new Error('Format waktu tidak valid.');
+  if(triggerMs<entryMs)throw new Error('Waktu trigger tidak boleh lebih awal dari waktu entry.');
+  if(closeMs<triggerMs)throw new Error('Waktu closed tidak boleh lebih awal dari waktu trigger.');
+  const pnlFile=document.getElementById('rcPnlImage').files[0];
+  if(!pnlFile&&!trade?.pnlImage)throw new Error('Bukti PnL wajib diunggah sebelum menyimpan Closed.');
+  const pnlImage=pnlFile?await compressImageToBase64(pnlFile,1600,.78):(trade?.pnlImage||'');
   await realTradesRef().child(closingRealId).update({
-   status:'closed',
+   status:'closed',triggerTime,closeTime,
    result:document.getElementById('rcResult').value,
    percent:Number(document.getElementById('rcPercent').value),
    minusMargin:document.getElementById('rcMinus').value===''?null:Number(document.getElementById('rcMinus').value),
-   closeTime:document.getElementById('rcTime').value
+   pnlImage
   });
-  closeRealModal('realCloseModal');showToast('Hasil close berhasil disimpan.');closingRealId=null;
- }catch(err){console.error('Gagal menyimpan hasil close:',err);showToast(`Gagal menyimpan hasil close (${err.code||err.message||'Rules Firebase'}).`,'error');}
+  closeRealModal('realCloseModal');showToast('Waktu trigger, waktu closed, durasi, hasil dan bukti PnL berhasil disimpan.');closingRealId=null;
+ }catch(err){console.error('Gagal menyimpan hasil close:',err);showToast(`Gagal menyimpan hasil close (${err.message||err.code||'Rules Firebase'}).`,'error');}
  finally{if(btn)btn.disabled=false;}
 }
-function realDate(v){if(!v)return '-';const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});}
+function realDate(v){if(!v)return '-';const d=new Date(v);return Number.isNaN(d.getTime())?escapeHtml(String(v)):d.toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});}
+function realDuration(from,to){
+ if(!from||!to)return '-';
+ const a=new Date(from).getTime(),b=new Date(to).getTime();
+ if(!Number.isFinite(a)||!Number.isFinite(b)||b<a)return '-';
+ const mins=Math.round((b-a)/60000),days=Math.floor(mins/1440),hours=Math.floor((mins%1440)/60),minutes=mins%60;
+ const parts=[];if(days)parts.push(days+' hari');if(hours)parts.push(hours+' jam');if(minutes||!parts.length)parts.push(minutes+' menit');return parts.join(' ');
+}
 function renderRealTrades(){
  const status=document.getElementById('realStatusFilter')?.value||'all';
  const result=document.getElementById('realResultFilter')?.value||'all';
@@ -6455,29 +6500,41 @@ function renderRealTrades(){
  document.getElementById('realClosed').textContent=realTrades.length-open;
  const list=realTrades.filter(t=>(status==='all'||t.status===status)&&(result==='all'||t.result===result));
  const tbody=document.getElementById('realTradeRows');
- if(!list.length){tbody.innerHTML='<tr><td colspan="15" class="empty">Belum ada riwayat trading.</td></tr>';return;}
+ if(!list.length){tbody.innerHTML='<tr><td colspan="18" class="empty">Belum ada riwayat trading.</td></tr>';return;}
  tbody.innerHTML=list.map((t,i)=>{
   const statusLabel=t.status==='closed'?'Closed':t.status==='triggered'?'Triggered':'Wait';
   const statusClass=t.status==='closed'?'closed':t.status==='triggered'?'triggered':'';
   const percent=t.percent===null||t.percent===undefined?'-':`${Number(t.percent)>0?'+':''}${t.percent}%`;
   const minus=t.minusMargin===null||t.minusMargin===undefined||t.minusMargin===''?'-':`$${Number(t.minusMargin).toFixed(2)}`;
+  const wait=realDuration(t.entryTime,t.triggerTime);
+  const active=realDuration(t.triggerTime,t.closeTime);
   return `<tr>
    <td>${i+1}</td><td><strong>${escapeHtml(t.coin||'-')}</strong></td>
    <td>$${num(t.margin,2)}</td><td>${escapeHtml(t.leverage)}x</td>
    <td>${escapeHtml(price(t.entry))}</td><td>${t.tp==null?'-':escapeHtml(price(t.tp))}</td><td>${t.sl==null?'-':escapeHtml(price(t.sl))}</td>
-   <td>${escapeHtml(realDate(t.entryTime))}</td><td>${escapeHtml(realDate(t.triggerTime))}</td>
+   <td>${escapeHtml(realDate(t.entryTime))}</td><td>${escapeHtml(realDate(t.triggerTime))}</td><td>${escapeHtml(realDate(t.closeTime))}</td>
+   <td><span class="real-duration">${escapeHtml(wait)}<small>Entry → Trigger</small></span></td>
+   <td><span class="real-duration">${escapeHtml(active)}<small>Trigger → Closed</small></span></td>
    <td><span class="real-status ${statusClass}">${statusLabel}</span></td>
    <td>${escapeHtml(t.result||'-')}</td><td>${escapeHtml(percent)}</td><td>${escapeHtml(minus)}</td>
-   <td>${t.entryImage?`<span class="real-image-link" onclick="openRealImage('${t.id}')">Lihat Entry</span>`:'-'}</td>
-   <td>${t.status==='wait'?`<button class="real-action primary" onclick="markRealTriggered('${t.id}')">Trigger</button>`:''}${t.status!=='closed'?`<button class="real-action" onclick="openRealClose('${t.id}')">Close</button>`:'<span style="color:var(--muted)">Selesai</span>'}</td>
+   <td>${t.entryImage?`<span class="real-image-link" onclick="openRealImage('${t.id}')">Entry</span>`:'-'}${t.pnlImage?`<br><span class="real-image-link" onclick="openRealPnlImage('${t.id}')">PnL</span>`:''}</td>
+   <td>${t.status==='wait'?`<button class="real-action primary" onclick="markRealTriggered('${t.id}')">Trigger</button>`:''}${t.status!=='closed'?`<button class="real-action" onclick="openRealClose('${t.id}')">Close</button>`:`<button class="real-action" onclick="openRealClose('${t.id}',true)">Edit</button>`}</td>
   </tr>`;
  }).join('');
 }
-function openRealImage(id){
- const t=realTrades.find(x=>x.id===id);if(!t?.entryImage)return;
- const w=window.open();if(!w){showToast('Izinkan pop-up untuk melihat gambar.','error');return;}
- w.document.write(`<title>Entry ${escapeHtml(t.coin)}</title><body style="margin:0;background:#080b10;display:grid;place-items:center;min-height:100vh"><img src="${t.entryImage}" style="max-width:100%;max-height:100vh;object-fit:contain"></body>`);
+function openRealImage(id){openRealStoredImage(id,'entryImage','Entry');}
+function openRealPnlImage(id){openRealStoredImage(id,'pnlImage','PnL');}
+function openRealStoredImage(id,field,label){
+ const t=realTrades.find(x=>x.id===id);if(!t?.[field]){showToast('Gambar tidak ditemukan pada data trade ini.','error');return;}
+ const modal=document.getElementById('realImageModal'),img=document.getElementById('realImagePreviewImg'),title=document.getElementById('realImageTitle');
+ if(!modal||!img){showToast('Panel gambar tidak tersedia.','error');return;}
+ title.textContent=`${label} — ${t.coin||'Trade'}`;
+ img.onerror=()=>{showToast('Gambar gagal ditampilkan. Coba edit trade dan unggah ulang gambar.','error');};
+ img.onload=()=>{};
+ img.src=t[field];
+ modal.classList.add('active');
 }
+function closeRealImageModal(){const m=document.getElementById('realImageModal');if(m)m.classList.remove('active');}
 
 </script>
 
@@ -6502,16 +6559,27 @@ function openRealImage(id){
 </div>
 <div class="real-modal" id="realCloseModal">
  <div class="real-modal-card">
-  <div class="real-modal-head"><h3>Close Trade</h3><button onclick="closeRealModal('realCloseModal')">×</button></div>
+  <div class="real-modal-head"><h3 id="realCloseTitle">Close Trade</h3><button onclick="closeRealModal('realCloseModal')">×</button></div>
   <form id="realCloseForm" onsubmit="saveRealClose(event)">
    <div class="real-form-grid">
     <div class="real-field"><label>Hasil Close</label><select id="rcResult" required><option value="BE">BE</option><option value="SL">SL</option><option value="TP">TP</option></select></div>
     <div class="real-field"><label>Persentase (%)</label><input id="rcPercent" type="number" step="any" required placeholder="Contoh: -15 atau 30"></div>
     <div class="real-field"><label>Minus Margin ($) - manual</label><input id="rcMinus" type="number" step="any" placeholder="Isi nominal minus, jika ada"></div>
-    <div class="real-field"><label>Closed pada jam</label><input id="rcTime" type="datetime-local" required></div>
+    <div class="real-field"><label>Triggered pada jam</label><input id="rcTriggerTime" type="datetime-local" required onchange="updateRealDurationPreview()"></div>
+    <div class="real-field"><label>Closed pada jam</label><input id="rcTime" type="datetime-local" required onchange="updateRealDurationPreview()"></div>
+    <div class="real-field full"><div id="rcDurationPreview" class="real-image-preview">Waktu tunggu dan durasi posisi akan dihitung otomatis.</div></div>
+    <div class="real-field full"><label>Bukti PnL (wajib)</label><input id="rcPnlImage" type="file" accept="image/png,image/jpeg,image/webp"><div class="real-image-preview">Upload screenshot hasil PnL setelah posisi ditutup. Wajib untuk close pertama kali.</div><div id="rcPnlCurrent" class="real-image-preview"></div></div>
    </div>
    <div class="real-modal-actions"><button type="button" class="btn btn-secondary" onclick="closeRealModal('realCloseModal')">Batal</button><button class="btn btn-primary" type="submit">Simpan Hasil</button></div>
   </form>
+ </div>
+</div>
+
+<div class="real-image-modal" id="realImageModal" onclick="if(event.target===this)closeRealImageModal()">
+ <div class="real-image-modal-content">
+  <button class="real-image-modal-close" onclick="closeRealImageModal()" aria-label="Tutup">×</button>
+  <img id="realImagePreviewImg" alt="Bukti gambar trading">
+  <div id="realImageTitle" style="position:absolute;left:0;top:-30px;color:white;font-size:13px"></div>
  </div>
 </div>
 
