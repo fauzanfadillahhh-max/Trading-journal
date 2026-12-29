@@ -6356,14 +6356,28 @@ function switchJournalMode(mode){
  }
 }
 function realTradesRef(){ return db.ref('realJournalTrades'); }
-function listenRealTrades(){
- realListenerStarted=true;
- realTradesRef().on('value',snap=>{
-   const val=snap.val()||{};
-   realTrades=Object.keys(val).map(id=>({id,...(val[id]||{})}));
-   realTrades.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
-   renderRealTrades();
- },err=>{console.error(err);showToast('Riwayat Jurnaling Real gagal dimuat.','error');});
+async function listenRealTrades(){
+ // Pastikan sesi Firebase Auth siap sebelum memasang listener RTDB.
+ // Tanpa ini, mode Jurnaling Real bisa membaca database sebelum login anonim selesai.
+ if(realListenerStarted) return;
+ try{
+   await ensureAuth();
+   realTradesRef().on('value',snap=>{
+     const val=snap.val()||{};
+     realTrades=Object.keys(val).map(id=>({id,...(val[id]||{})}));
+     realTrades.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+     renderRealTrades();
+   },err=>{
+     console.error('Gagal memuat realJournalTrades:',err);
+     realListenerStarted=false;
+     showToast(`Riwayat gagal dimuat (${err.code||err.message||'izin/koneksi'}).`,'error');
+   });
+   realListenerStarted=true;
+ }catch(err){
+   console.error('Autentikasi/listener Jurnaling Real gagal:',err);
+   realListenerStarted=false;
+   showToast(`Riwayat gagal dimuat (${err.code||err.message||'auth'}).`,'error');
+ }
 }
 function closeRealModal(id){document.getElementById(id).classList.remove('active');}
 function openRealTradeModal(){
@@ -6377,6 +6391,8 @@ async function saveRealTrade(e){
  e.preventDefault();
  const btn=e.submitter; if(btn)btn.disabled=true;
  try{
+  // Rules RTDB yang memakai auth != null memerlukan user siap sebelum write.
+  await ensureAuth();
   const file=document.getElementById('rtImage').files[0];
   const image=file?await compressImageToBase64(file,1280,.72):'';
   const ref=realTradesRef().push();
@@ -6394,14 +6410,17 @@ async function saveRealTrade(e){
   };
   await ref.set(record);
   closeRealModal('realTradeModal');showToast('Trade berhasil disimpan.');e.target.reset();
- }catch(err){console.error(err);showToast('Gagal menyimpan trade. Periksa koneksi/database.','error');}
+ }catch(err){
+  console.error('Gagal menyimpan trade Jurnaling Real:',err);
+  showToast(`Gagal simpan (${err.code||err.message||'periksa Rules Firebase'}).`,'error');
+ }
  finally{if(btn)btn.disabled=false;}
 }
 async function markRealTriggered(id){
  const trade=realTrades.find(t=>t.id===id);if(!trade||trade.status!=='wait')return;
  const now=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
  if(!confirm('Tandai trade ini sudah triggered?'))return;
- try{await realTradesRef().child(id).update({status:'triggered',triggerTime:now});showToast('Waktu trigger berhasil dicatat.');}
+ try{await ensureAuth();await realTradesRef().child(id).update({status:'triggered',triggerTime:now});showToast('Waktu trigger berhasil dicatat.');}
  catch(err){showToast('Gagal menyimpan waktu trigger.','error');}
 }
 function openRealClose(id){
@@ -6414,6 +6433,7 @@ async function saveRealClose(e){
  e.preventDefault();if(!closingRealId)return;
  const btn=e.submitter;if(btn)btn.disabled=true;
  try{
+  await ensureAuth();
   await realTradesRef().child(closingRealId).update({
    status:'closed',
    result:document.getElementById('rcResult').value,
@@ -6422,7 +6442,7 @@ async function saveRealClose(e){
    closeTime:document.getElementById('rcTime').value
   });
   closeRealModal('realCloseModal');showToast('Hasil close berhasil disimpan.');closingRealId=null;
- }catch(err){console.error(err);showToast('Gagal menyimpan hasil close.','error');}
+ }catch(err){console.error('Gagal menyimpan hasil close:',err);showToast(`Gagal menyimpan hasil close (${err.code||err.message||'Rules Firebase'}).`,'error');}
  finally{if(btn)btn.disabled=false;}
 }
 function realDate(v){if(!v)return '-';const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});}
